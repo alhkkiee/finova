@@ -12,8 +12,8 @@ Aplikasi pencatat transaksi keuangan yang dilengkapi pusat literasi dan kuis keu
 
 ## Cara menjalankan
 ```
-flutter run -d web-server --web-port 8080
-buka localhost:8080 diChrome 
+tambahkna file ke vscode 
+lalu jalankan flutter run -d windows ( sesuaikan dengan os yang dipakai )
 ```
 
 ## Struktur
@@ -22,6 +22,7 @@ lib/main.dart
 lib/theme.dart           
 lib/data.dart            
 lib/screens/auth.dart    
+lib/screens/beranda_kuis.dart
 lib/screens/dashboard.dart
 lib/screens/transaksi.dart
 lib/screens/literasi.dart
