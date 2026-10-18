@@ -14,6 +14,13 @@ class Artikel {
   const Artikel(this.judul, this.chip, this.filter, this.menit);
 }
 
+class HasilKuis {
+  final DateTime waktu;
+  final int benar, total;
+  const HasilKuis(this.waktu, this.benar, this.total);
+  int get skor => (benar * 100 / total).round();
+}
+
 class Soal {
   final String topik, tanya;
   final List<String> opsi;
@@ -61,6 +68,13 @@ class AppState extends ChangeNotifier {
     Trx(DateTime(2026, 9, 8), 'Dividen saham', 'Investasi', true, 750000),
   ];
 
+  final List<HasilKuis> riwayatKuis = [];
+
+  void tambahHasil(int benar, int total) {
+    riwayatKuis.insert(0, HasilKuis(DateTime.now(), benar, total));
+    notifyListeners();
+  }
+
   void tambahTrx(Trx t) {
     transaksi.insert(0, t);
     notifyListeners();
@@ -78,7 +92,8 @@ class AppState extends ChangeNotifier {
   }
 
   void simpanProfil(String n, String e) {
-    nama = n;
+    namaLengkap = n;
+    nama = n.trim().split(RegExp(r'\s+')).first;
     email = e;
     notifyListeners();
   }

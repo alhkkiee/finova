@@ -113,7 +113,6 @@ class RegisterPage extends StatefulWidget {
 
 class _RegisterPageState extends State<RegisterPage> {
   final _nama = TextEditingController();
-  final _bisnis = TextEditingController();
   final _email = TextEditingController();
   final _pass = TextEditingController();
   final _conf = TextEditingController();
@@ -158,12 +157,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 const SizedBox(height: 4),
                 Text('Mulai kelola proses penjualan bisnis Anda.', style: ts(13, c: C.muted)),
                 const SizedBox(height: 20),
-                Cols(breakpoint: 480, children: [
-                  Field('Nama lengkap', controller: _nama, onChanged: (_) => r()),
-                  Field('Nama bisnis', controller: _bisnis),
-                ]),
+                Field('Nama lengkap', controller: _nama, onChanged: (_) => r()),
                 const SizedBox(height: 14),
-                Field('Email bisnis', controller: _email, type: TextInputType.emailAddress, onChanged: (_) => r()),
+                Field('Email', controller: _email, type: TextInputType.emailAddress, onChanged: (_) => r()),
                 const SizedBox(height: 14),
                 Cols(breakpoint: 480, children: [
                   Field('Kata sandi', controller: _pass, obscure: true, onChanged: (_) => r()),

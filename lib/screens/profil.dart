@@ -9,12 +9,12 @@ class ProfilPage extends StatefulWidget {
 }
 
 class _ProfilPageState extends State<ProfilPage> {
-  late final _nama = TextEditingController(text: AppState.I.nama);
+  late final _nama = TextEditingController(text: AppState.I.namaLengkap);
   late final _email = TextEditingController(text: AppState.I.email);
 
   void _simpan() {
     if (_nama.text.trim().isEmpty || _email.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama dan email wajib diisi')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama lengkap dan email wajib diisi')));
       return;
     }
     AppState.I.simpanProfil(_nama.text.trim(), _email.text.trim());
@@ -34,7 +34,7 @@ class _ProfilPageState extends State<ProfilPage> {
             Panel(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Field('Nama Tampilan', controller: _nama),
+                Field('Nama lengkap', controller: _nama),
                 const SizedBox(height: 16),
                 Field('Email', controller: _email, type: TextInputType.emailAddress),
                 const SizedBox(height: 20),

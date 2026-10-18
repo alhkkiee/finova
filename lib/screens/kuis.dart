@@ -38,7 +38,8 @@ class _KuisPageState extends State<KuisPage> {
     final n = soalList.length;
     final last = _i == n - 1;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const PageHeader('Kuis Literasi Keuangan', 'Uji pemahamanmu tentang dasar pengelolaan uang'),
+      PageHeader('Kuis Literasi Keuangan', 'Uji pemahamanmu tentang dasar pengelolaan uang',
+          action: OutlineBtn('Beranda kuis', icon: Icons.home_outlined, onTap: () => Navigator.pushReplacementNamed(context, '/kuis'))),
       Panel(
         child: Column(children: [
           Row(children: [
@@ -96,7 +97,16 @@ class _KuisPageState extends State<KuisPage> {
                 PrimaryButton(last ? 'Selesai' : 'Selanjutnya',
                     icon: Icons.arrow_forward,
                     color: C.primary,
-                    onTap: _jawab[_i] == null ? null : () => setState(() => last ? _selesai = true : _i++)),
+                    onTap: _jawab[_i] == null
+                        ? null
+                        : () {
+                            if (last) {
+                              AppState.I.tambahHasil(_benar, n);
+                              setState(() => _selesai = true);
+                            } else {
+                              setState(() => _i++);
+                            }
+                          }),
               ]),
             ]),
           ),
@@ -179,6 +189,7 @@ class _KuisPageState extends State<KuisPage> {
           const SizedBox(height: 16),
           Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.spaceBetween, children: [
             OutlineBtn('Kembali ke literasi', onTap: () => Navigator.pushReplacementNamed(context, '/literasi')),
+            OutlineBtn('Beranda kuis', icon: Icons.home_outlined, onTap: () => Navigator.pushReplacementNamed(context, '/kuis')),
             PrimaryButton('Coba lagi', icon: Icons.refresh, color: C.primary, onTap: _ulang),
           ]),
         ]),

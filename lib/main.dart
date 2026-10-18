@@ -4,6 +4,7 @@ import 'screens/auth.dart';
 import 'screens/dashboard.dart';
 import 'screens/transaksi.dart';
 import 'screens/literasi.dart';
+import 'screens/beranda_kuis.dart';
 import 'screens/kuis.dart';
 import 'screens/profil.dart';
 
@@ -31,7 +32,8 @@ class FinovaApp extends StatelessWidget {
         '/transaksi': (_) => const TransaksiPage(),
         '/tambah-transaksi': (_) => const TambahTransaksiPage(),
         '/literasi': (_) => const LiterasiPage(),
-        '/kuis': (_) => const KuisPage(),
+        '/kuis': (_) => const BerandaKuisPage(),
+        '/kuis-soal': (_) => const KuisPage(),
         '/profil': (_) => const ProfilPage(),
       },
     );
