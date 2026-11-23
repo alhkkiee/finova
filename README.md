@@ -2,6 +2,11 @@
 
 Aplikasi pencatat transaksi keuangan yang dilengkapi pusat literasi dan kuis keuangan.
 
+Markdown
+# Dashboard Pelaporan Keuangan
+
+![Tampilan Dashboard Finova](assets/screenshot/dashboard.png)
+
 ## Fitur
 - Registrasi, login, lupa password (OTP), logout
 - Dashboard ringkasan keuangan (saldo, arus kas, distribusi kategori)
