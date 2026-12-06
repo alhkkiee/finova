@@ -21,7 +21,8 @@ migrate_working_dir/
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
-#.vscode/
+.vscode/
+lib/database/db_config.dart
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -46,3 +47,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+database/ABD_W9_Kelompok1.sql
+database/ABD_W9_Kelompok1.sql
+ Finova_Konteks_Proyek.md 
+ Tahap_2_Registrasi_Login.md 

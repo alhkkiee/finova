@@ -1,12 +1,57 @@
 import 'package:flutter/material.dart';
 
+class KategoriTrx {
+  final int kategoriId;
+  final String nama;
+  const KategoriTrx(this.kategoriId, this.nama);
+}
+
 class Trx {
+  final int? transaksiId;
+  final int? kategoriId;
   final DateTime tanggal;
   final String deskripsi, kategori;
   final bool masuk;
   final int nominal;
-  Trx(this.tanggal, this.deskripsi, this.kategori, this.masuk, this.nominal);
+  Trx(
+    this.tanggal,
+    this.deskripsi,
+    this.kategori,
+    this.masuk,
+    this.nominal, {
+    this.transaksiId,
+    this.kategoriId,
+  });
 }
+
+/// Parsing nilai DECIMAL dari MySQL (sering berupa String seperti "1500000.00") ke int rupiah.
+int parseNominal(dynamic v) {
+  if (v == null) return 0;
+  if (v is int) return v;
+  if (v is num) return v.round();
+  final d = double.tryParse(v.toString().trim());
+  return d?.round() ?? 0;
+}
+
+/// Parsing tanggal DATE `yyyy-MM-dd` secara lokal agar tidak bergeser zona waktu.
+DateTime parseDateOnly(dynamic raw) {
+  final s = raw?.toString().trim() ?? '';
+  final datePart = s.length >= 10 ? s.substring(0, 10) : s;
+  final parts = datePart.split('-');
+  if (parts.length == 3) {
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y != null && m != null && d != null) {
+      return DateTime(y, m, d);
+    }
+  }
+  return DateTime.now();
+}
+
+/// Format DateTime ke string `yyyy-MM-dd` untuk kolom DATE MySQL.
+String formatDateOnly(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class Artikel {
   final String judul, chip, filter;
@@ -48,27 +93,78 @@ class AppState extends ChangeNotifier {
   static final AppState I = AppState._();
   AppState._();
 
-  String namaLengkap = 'Syamil Al Haidar';
-  String nama = 'Syamil';
-  String email = 'syamilal@email.com';
+  int? userId;
+  String namaLengkap = '';
+  String nama = '';
+  String email = '';
 
   String get inisial {
-    final p = namaLengkap.trim().split(RegExp(r'\s+'));
+    final trimmed = namaLengkap.trim();
+    if (trimmed.isEmpty) return 'F';
+    final p = trimmed.split(RegExp(r'\s+'));
     return (p.first[0] + (p.length > 1 ? p.last[0] : '')).toUpperCase();
   }
 
-  final List<String> kategori = ['Gaji', 'Hiburan', 'Makanan', 'Investasi', 'Transportasi', 'Tagihan'];
+  final List<String> kategori = [];
+  final List<KategoriTrx> kategoriDetail = [];
 
-  final List<Trx> transaksi = [
-    Trx(DateTime(2026, 9, 18), 'Gaji bulanan', 'Gaji', true, 12500000),
-    Trx(DateTime(2026, 9, 17), 'Belanja mingguan', 'Makanan', false, 684000),
-    Trx(DateTime(2026, 9, 15), 'MRT & ojek online', 'Transportasi', false, 235500),
-    Trx(DateTime(2026, 9, 12), 'Internet & listrik', 'Tagihan', false, 1285000),
-    Trx(DateTime(2026, 9, 10), 'Nonton bioskop', 'Hiburan', false, 180000),
-    Trx(DateTime(2026, 9, 8), 'Dividen saham', 'Investasi', true, 750000),
-  ];
+  final List<Trx> transaksi = [];
 
   final List<HasilKuis> riwayatKuis = [];
+
+  void setUser({
+    required int id,
+    required String namaLengkap,
+    required String email,
+    List<String>? kategoriList,
+    List<KategoriTrx>? kategoriItems,
+  }) {
+    userId = id;
+    this.namaLengkap = namaLengkap.trim();
+    final parts = this.namaLengkap.split(RegExp(r'\s+'));
+    nama = parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : '';
+    this.email = email.trim();
+    kategoriDetail
+      ..clear()
+      ..addAll(kategoriItems ?? []);
+    kategori
+      ..clear()
+      ..addAll(kategoriItems != null
+          ? kategoriItems.map((e) => e.nama)
+          : (kategoriList ?? []));
+    transaksi.clear();
+    riwayatKuis.clear();
+    notifyListeners();
+  }
+
+  void setKategori(List<KategoriTrx> items) {
+    kategoriDetail
+      ..clear()
+      ..addAll(items);
+    kategori
+      ..clear()
+      ..addAll(items.map((e) => e.nama));
+    notifyListeners();
+  }
+
+  void setTransaksi(List<Trx> items) {
+    transaksi
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
+  void reset() {
+    userId = null;
+    namaLengkap = '';
+    nama = '';
+    email = '';
+    kategoriDetail.clear();
+    kategori.clear();
+    transaksi.clear();
+    riwayatKuis.clear();
+    notifyListeners();
+  }
 
   void tambahHasil(int benar, int total) {
     riwayatKuis.insert(0, HasilKuis(DateTime.now(), benar, total));

@@ -48,7 +48,6 @@ class _DashboardPageState extends State<DashboardPage> {
     dari: DateTime(2026, 1, 1),
     sampai: DateTime(2026, 12, 31),
   );
-  var users = [];
   late Future<_Data> _future;
 
   @override
@@ -60,7 +59,9 @@ class _DashboardPageState extends State<DashboardPage> {
   void _apply() => setState(() => _future = _load());
 
   Future<_Data> _load() async {
-    if (users.isEmpty) users = await Db.pengguna();
+    if (AppState.I.userId == null) {
+      return _Data(0, 0, const [], const [], const []);
+    }
     final r = await Db.ringkasan(f);
     final t = await Db.tren(f);
     final k = await Db.perKategori(f);
@@ -104,23 +105,6 @@ class _DashboardPageState extends State<DashboardPage> {
           runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.end,
           children: [
-            _dd<int>(
-              'Pengguna',
-              f.userId ?? 0,
-              [
-                const DropdownMenuItem(value: 0, child: Text('Semua pengguna')),
-                for (final u in users)
-                  if (u['user_id'] != null && int.tryParse(u['user_id']!) != null)
-                    DropdownMenuItem(
-                      value: int.parse(u['user_id']!),
-                      child: Text(u['nama_lengkap'] ?? '-'),
-                    ),
-              ],
-              (v) {
-                f.userId = v == 0 ? null : v;
-                _apply();
-              },
-            ),
             OutlinedButton.icon(
               icon: const Icon(Icons.date_range),
               label: Text('${tgl(f.dari)} - ${tgl(f.sampai)}'),

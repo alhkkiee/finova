@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data.dart';
+import '../database/auth_service.dart';
 import '../theme.dart';
 
 // ───────────────────────── LOGIN ─────────────────────────
@@ -12,15 +12,30 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
-  bool _remember = false, _hide = true;
+  bool _remember = false, _hide = true, _loading = false;
   String? _err;
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_loading) return;
     if (_email.text.trim().isEmpty || _pass.text.isEmpty) {
       setState(() => _err = 'Email dan kata sandi wajib diisi');
       return;
     }
-    Navigator.pushReplacementNamed(context, '/dashboard');
+    setState(() {
+      _err = null;
+      _loading = true;
+    });
+    try {
+      await AuthService.login(email: _email.text, password: _pass.text);
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/dashboard');
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _err = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _err = 'Gagal terhubung ke database: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Widget _left() => Container(
@@ -87,7 +102,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ]),
                 const SizedBox(height: 12),
-                PrimaryButton('Masuk ke dashboard', icon: Icons.arrow_forward, onTap: _submit),
+                PrimaryButton('Masuk ke dashboard', icon: Icons.arrow_forward, onTap: _loading ? null : _submit),
                 const SizedBox(height: 16),
                 LinkText('Belum punya akun?', 'Daftar sekarang', () => Navigator.pushNamed(context, '/register')),
               ]),
@@ -116,7 +131,8 @@ class _RegisterPageState extends State<RegisterPage> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   final _conf = TextEditingController();
-  bool _agree = false;
+  bool _agree = false, _loading = false;
+  String? _err;
 
   bool get _lenOk => _pass.text.length >= 8;
   bool get _caseOk => RegExp(r'\d').hasMatch(_pass.text) && RegExp(r'[A-Z]').hasMatch(_pass.text);
@@ -125,11 +141,27 @@ class _RegisterPageState extends State<RegisterPage> {
   bool get _valid =>
       _nama.text.trim().isNotEmpty && _email.text.trim().isNotEmpty && _lenOk && _caseOk && _symOk && _match && _agree;
 
-  void _submit() {
-    AppState.I.namaLengkap = _nama.text.trim();
-    AppState.I.nama = _nama.text.trim().split(' ').first;
-    AppState.I.email = _email.text.trim();
-    Navigator.pushReplacementNamed(context, '/dashboard');
+  Future<void> _submit() async {
+    if (_loading || !_valid) return;
+    setState(() {
+      _err = null;
+      _loading = true;
+    });
+    try {
+      await AuthService.register(
+        namaLengkap: _nama.text,
+        email: _email.text,
+        password: _pass.text,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/dashboard');
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _err = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _err = 'Gagal terhubung ke database: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Widget _rule(String t, bool ok) => Padding(
@@ -185,7 +217,11 @@ class _RegisterPageState extends State<RegisterPage> {
                   Expanded(child: Text('Saya menyetujui Syarat & Ketentuan serta Kebijakan Privasi The Pencengs.', style: ts(12, c: C.muted))),
                 ]),
                 const SizedBox(height: 12),
-                PrimaryButton('Buat akun dan lanjutkan', icon: Icons.arrow_forward, onTap: _valid ? _submit : null),
+                if (_err != null) ...[
+                  Text(_err!, style: ts(12, c: C.red)),
+                  const SizedBox(height: 8),
+                ],
+                PrimaryButton('Buat akun dan lanjutkan', icon: Icons.arrow_forward, onTap: (_valid && !_loading) ? _submit : null),
                 const SizedBox(height: 16),
                 LinkText('Sudah memiliki akun?', 'Masuk', () => Navigator.pushReplacementNamed(context, '/login')),
               ]),

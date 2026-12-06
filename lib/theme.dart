@@ -281,6 +281,7 @@ Future<void> confirmLogout(BuildContext context) {
               OutlineBtn('Batal', color: C.green, onTap: () => Navigator.pop(ctx)),
               ElevatedButton(
                 onPressed: () {
+                  AppState.I.reset();
                   Navigator.pop(ctx);
                   Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
                 },

@@ -2,7 +2,15 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data.dart';
+import '../database/transaksi_service.dart';
 import '../theme.dart';
+
+const _namaBulan = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+String _periodeStr(DateTime d) => '${_namaBulan[d.month - 1]} ${d.year}';
 
 // ───────────────────────── DAFTAR TRANSAKSI ─────────────────────────
 class TransaksiPage extends StatefulWidget {
@@ -12,7 +20,47 @@ class TransaksiPage extends StatefulWidget {
 }
 
 class _TransaksiPageState extends State<TransaksiPage> {
-  String _q = '', _jenis = 'Semua jenis', _kat = 'Semua kategori';
+  String _q = '', _periode = 'Semua periode', _jenis = 'Semua jenis', _kat = 'Semua kategori';
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final uid = AppState.I.userId;
+    if (uid == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
+    try {
+      await TransaksiService.loadAll(uid);
+      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Gagal memuat data transaksi: $e';
+        });
+      }
+    }
+  }
 
   Widget _head(String t, int flex) =>
       Expanded(flex: flex, child: Text(t, style: ts(11, w: FontWeight.w600, c: C.muted)));
@@ -54,49 +102,86 @@ class _TransaksiPageState extends State<TransaksiPage> {
         listenable: AppState.I,
         builder: (context, _) {
           final s = AppState.I;
-          final list = s.transaksi.where((t) {
+          final periodes = <String>['Semua periode'];
+          for (final t in s.transaksi) {
+            final p = _periodeStr(t.tanggal);
+            if (!periodes.contains(p)) periodes.add(p);
+          }
+          final aktifPeriode = periodes.contains(_periode) ? _periode : 'Semua periode';
+          final aktifKat = (_kat == 'Semua kategori' || s.kategori.contains(_kat)) ? _kat : 'Semua kategori';
+
+          final byPeriode = s.transaksi.where((t) {
+            return aktifPeriode == 'Semua periode' || _periodeStr(t.tanggal) == aktifPeriode;
+          }).toList();
+
+          final totalMasuk = byPeriode.where((t) => t.masuk).fold<int>(0, (acc, t) => acc + t.nominal);
+          final totalKeluar = byPeriode.where((t) => !t.masuk).fold<int>(0, (acc, t) => acc + t.nominal);
+
+          final list = byPeriode.where((t) {
             final okQ = _q.isEmpty || t.deskripsi.toLowerCase().contains(_q.toLowerCase());
             final okJ = _jenis == 'Semua jenis' || (_jenis == 'Pemasukan') == t.masuk;
-            final okK = _kat == 'Semua kategori' || t.kategori == _kat;
+            final okK = aktifKat == 'Semua kategori' || t.kategori == aktifKat;
             return okQ && okJ && okK;
           }).toList();
+
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             PageHeader('Transaksi', 'Telusuri dan kelola seluruh aktivitas keuangan',
                 action: PrimaryButton('Tambah transaksi',
-                    icon: Icons.add, color: C.primary, onTap: () => Navigator.pushNamed(context, '/tambah-transaksi'))),
+                    icon: Icons.add,
+                    color: C.primary,
+                    onTap: () async {
+                      await Navigator.pushNamed(context, '/tambah-transaksi');
+                      await _load();
+                    })),
             Cols(breakpoint: 600, children: [
-              StatCard('Total transaksi', '${48 - 6 + s.transaksi.length}', C.primary),
-              StatCard('Pemasukan', 'Rp15.250.000', C.green),
-              StatCard('Pengeluaran', 'Rp8.375.500', C.red),
+              StatCard('Total transaksi', '${byPeriode.length}', C.primary),
+              StatCard('Pemasukan', rp(totalMasuk), C.green),
+              StatCard('Pengeluaran', rp(totalKeluar), C.red),
             ]),
             const SizedBox(height: 16),
             Panel(
               child: Cols(gap: 12, breakpoint: 700, children: [
                 Field('Pencarian', hint: 'Cari transaksi...', suffix: const Icon(Icons.search, size: 18), onChanged: (v) => setState(() => _q = v)),
-                Drop('Periode', 'September 2026', const ['September 2026', 'Agustus 2026'], (_) {}),
+                Drop('Periode', aktifPeriode, periodes, (v) => setState(() => _periode = v ?? 'Semua periode')),
                 Drop('Jenis', _jenis, const ['Semua jenis', 'Pemasukan', 'Pengeluaran'], (v) => setState(() => _jenis = v!)),
-                Drop('Kategori', _kat, ['Semua kategori', ...s.kategori], (v) => setState(() => _kat = v!)),
+                Drop('Kategori', aktifKat, ['Semua kategori', ...s.kategori], (v) => setState(() => _kat = v!)),
               ]),
             ),
             const SizedBox(height: 16),
-            Panel(
-              child: LayoutBuilder(builder: (context, c) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: max(c.maxWidth, 720),
-                    child: Column(children: [
-                      Row(children: [_head('TANGGAL', 2), _head('DESKRIPSI', 3), _head('KATEGORI', 2), _head('JENIS', 2), _head('NOMINAL', 2)]),
-                      const SizedBox(height: 12),
-                      if (list.isEmpty)
-                        Padding(padding: const EdgeInsets.all(24), child: Text('Tidak ada transaksi', style: ts(13, c: C.muted)))
-                      else
-                        for (final t in list) _row(t),
-                    ]),
-                  ),
-                );
-              }),
-            ),
+            if (_loading)
+              const Panel(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              )
+            else if (_error != null)
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_error!, style: ts(13, c: C.red)),
+                  const SizedBox(height: 12),
+                  OutlineBtn('Coba lagi', icon: Icons.refresh, onTap: _load),
+                ]),
+              )
+            else
+              Panel(
+                child: LayoutBuilder(builder: (context, c) {
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: max(c.maxWidth, 720),
+                      child: Column(children: [
+                        Row(children: [_head('TANGGAL', 2), _head('DESKRIPSI', 3), _head('KATEGORI', 2), _head('JENIS', 2), _head('NOMINAL', 2)]),
+                        const SizedBox(height: 12),
+                        if (list.isEmpty)
+                          Padding(padding: const EdgeInsets.all(24), child: Text('Tidak ada transaksi', style: ts(13, c: C.muted)))
+                        else
+                          for (final t in list) _row(t),
+                      ]),
+                    ),
+                  );
+                }),
+              ),
           ]);
         },
       ),
@@ -116,8 +201,23 @@ class _TambahTransaksiPageState extends State<TambahTransaksiPage> {
   final _desk = TextEditingController();
   final _katBaru = TextEditingController();
   bool _masuk = true;
+  bool _saving = false;
   String? _kat;
   DateTime _tanggal = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = AppState.I.userId;
+    if (uid != null && AppState.I.kategoriDetail.isEmpty) {
+      TransaksiService.loadAll(uid).catchError((_) {});
+    }
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   Widget _toggle(String t, IconData ic, bool isMasuk) {
     final on = _masuk == isMasuk;
@@ -147,14 +247,83 @@ class _TambahTransaksiPageState extends State<TambahTransaksiPage> {
     if (d != null) setState(() => _tanggal = d);
   }
 
-  void _simpan() {
-    final n = int.tryParse(_nominal.text);
-    if (n == null || n <= 0 || _kat == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nominal dan kategori wajib diisi')));
+  Future<void> _simpan() async {
+    if (_saving) return;
+    final uid = AppState.I.userId;
+    if (uid == null) {
+      _snack('Sesi login tidak ditemukan');
       return;
     }
-    AppState.I.tambahTrx(Trx(_tanggal, _desk.text.trim().isEmpty ? _kat! : _desk.text.trim(), _kat!, _masuk, n));
-    Navigator.pushReplacementNamed(context, '/transaksi');
+    final n = int.tryParse(_nominal.text.trim());
+    if (n == null || n <= 0 || _kat == null) {
+      _snack('Nominal harus lebih dari 0 dan kategori wajib diisi');
+      return;
+    }
+
+    final katObj = AppState.I.kategoriDetail.where((k) => k.nama == _kat).firstOrNull;
+    if (katObj == null) {
+      _snack('Kategori tidak valid');
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await TransaksiService.tambahTransaksi(
+        userId: uid,
+        kategoriId: katObj.kategoriId,
+        jumlah: n,
+        tanggal: _tanggal,
+        keterangan: _desk.text,
+        masuk: _masuk,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/transaksi');
+    } on TransaksiException catch (e) {
+      _snack(e.message);
+    } catch (e) {
+      _snack('Gagal menyimpan transaksi: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _tambahKategori() async {
+    if (_saving) return;
+    final uid = AppState.I.userId;
+    if (uid == null) {
+      _snack('Sesi login tidak ditemukan');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await TransaksiService.tambahKategori(userId: uid, nama: _katBaru.text);
+      _katBaru.clear();
+    } on TransaksiException catch (e) {
+      _snack(e.message);
+    } catch (e) {
+      _snack('Gagal menambah kategori: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _hapusKategori(KategoriTrx k) async {
+    if (_saving) return;
+    final uid = AppState.I.userId;
+    if (uid == null) {
+      _snack('Sesi login tidak ditemukan');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await TransaksiService.hapusKategori(userId: uid, kategoriId: k.kategoriId);
+    } on TransaksiException catch (e) {
+      _snack(e.message);
+    } catch (e) {
+      _snack('Gagal menghapus kategori: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -199,7 +368,7 @@ class _TambahTransaksiPageState extends State<TambahTransaksiPage> {
                   const SizedBox(height: 20),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     OutlineBtn('Batal', onTap: () => Navigator.pushReplacementNamed(context, '/transaksi')),
-                    PrimaryButton('Simpan transaksi', icon: Icons.check, color: C.primary, onTap: _simpan),
+                    PrimaryButton('Simpan transaksi', icon: Icons.check, color: C.primary, onTap: _saving ? null : _simpan),
                   ]),
                 ]),
               ),
@@ -212,22 +381,19 @@ class _TambahTransaksiPageState extends State<TambahTransaksiPage> {
                   Row(children: [
                     OutlineBtn('Batal', onTap: () => _katBaru.clear()),
                     const SizedBox(width: 8),
-                    PrimaryButton('Simpan kategori', color: C.primary, onTap: () {
-                      s.tambahKategori(_katBaru.text);
-                      _katBaru.clear();
-                    }),
+                    PrimaryButton('Simpan kategori', color: C.primary, onTap: _saving ? null : _tambahKategori),
                   ]),
                   const SizedBox(height: 14),
-                  for (final k in s.kategori)
+                  for (final k in s.kategoriDetail)
                     Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.only(left: 14, right: 4),
                       decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: C.border)),
                       child: Row(children: [
-                        Expanded(child: Text(k, style: ts(14, w: FontWeight.w600))),
+                        Expanded(child: Text(k.nama, style: ts(14, w: FontWeight.w600))),
                         IconButton(
                           icon: const Icon(Icons.delete_outline, color: C.red, size: 18),
-                          onPressed: () => s.hapusKategori(k),
+                          onPressed: _saving ? null : () => _hapusKategori(k),
                         ),
                       ]),
                     ),
